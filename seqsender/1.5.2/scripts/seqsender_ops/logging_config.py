@@ -4,9 +4,9 @@ from pathlib import Path
 
 
 def setup_logging(log_file: Path, mode: str = "w") -> None:
-    """Logs to stdout and to log_file"""
+    """Logs to stderr and to log_file"""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
-        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(log_file, mode=mode)],
+        handlers=[logging.StreamHandler(sys.stderr), logging.FileHandler(log_file, mode=mode)],
     )
