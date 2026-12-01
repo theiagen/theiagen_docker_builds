@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -74,7 +75,8 @@ def seqsender_submission_status(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True
+        text=True,
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
     )
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     for line in lines:
