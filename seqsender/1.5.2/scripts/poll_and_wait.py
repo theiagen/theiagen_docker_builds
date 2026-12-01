@@ -17,12 +17,14 @@ from seqsender_ops.logging_config import (
 from seqsender_ops.models import (
     DATABASES,
     GENBANK_DB,
+    SubmissionStatusError,
 )
 
 logger = logging.getLogger("poll_and_wait")
 
 # DELETED: NCBI removed the submission, e.g. it stayed in error too long
 ERROR_STATUSES = {"ERROR", "FAILED", "DELETED"}
+MAX_FAILED_CHECKS = 3
 
 
 def parse_args():
@@ -123,19 +125,32 @@ def main():
     max_wait = timedelta(hours=args.max_wait_hours)
     deadline = start + max_wait.total_seconds()
     interval = args.poll_interval_minutes * 60
+    failed_checks = 0
     while True:
-        seqsender_submission_status(
-            submit_dir=submit_dir,
-            submission_name=submission_name,
-            key=args.key,
-        )
+        try:
+            seqsender_submission_status(
+                submit_dir=submit_dir,
+                submission_name=submission_name,
+                key=args.key,
+            )
+        except SubmissionStatusError as error:
+            failed_checks += 1
+            logger.warning(f"{error} ({failed_checks}/{MAX_FAILED_CHECKS} checks in a row)")
+            if failed_checks == MAX_FAILED_CHECKS:
+                raise SystemExit(f"ERROR: seqsender submission_status failed {MAX_FAILED_CHECKS} checks in a row; see the seqsender lines above")
+        else:
+            failed_checks = 0
 
         # seqsender updates submission_log.csv on each check
         log_df = load_submission_log(submit_dir)
         db_statuses = get_db_statuses(log_df)
         overall_status = get_overall_status(db_statuses)
+
+        # always capture latest database status on each check
+        database_statuses = ' '.join(f'{db}={status}' for db, status in db_statuses.items())
+        (args.output_dir / "DATABASE_STATUSES").write_text(database_statuses)
         logger.info(f"Time elapsed:{timedelta(seconds=round(time.time() - start))} / {max_wait}")
-        logger.info(f"{' '.join(f'{db}={status}' for db, status in db_statuses.items())} -> {overall_status}\n")
+        logger.info(f"{database_statuses} -> {overall_status}\n")
 
         if overall_status != "PENDING" or time.time() + interval > deadline:
             break
@@ -152,7 +167,6 @@ def main():
         if missing:
             overall_status = "ERROR"
 
-    (args.output_dir / "DATABASE_STATUSES").write_text(' '.join(f'{db}={status}' for db, status in db_statuses.items()))
     (args.output_dir / "FINAL_STATUS").write_text(overall_status)
     logger.info(f"Final status: {overall_status}")
 

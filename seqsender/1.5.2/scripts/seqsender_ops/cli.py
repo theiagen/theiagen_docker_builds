@@ -7,6 +7,7 @@ from typing import Optional
 from .models import (
     BuildOptions,
     SampleError,
+    SubmissionStatusError,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,8 +80,6 @@ def seqsender_submission_status(
     for line in lines:
         logger.info(f"seqsender: {line}")
 
-    # seqsender prints these and can still exit 0, e.g. when it can't read the accessions from a processed report.xml
-    if "Unable to access config file with key" in result.stdout:
-        raise SystemExit("ERROR: --key doesn't decrypt the NCBI password in config.yaml; use the key that encrypted it")
+    # seqsender can print an Error line and still exit 0, e.g. when it can't read the accessions from a processed report.xml
     if result.returncode != 0 or any(line.lstrip().startswith("Error") for line in lines):
-        raise SystemExit("ERROR: seqsender submission_status failed; see the seqsender output in the log")
+        raise SubmissionStatusError("seqsender submission_status failed")

@@ -105,3 +105,7 @@ class Sample:
 
 class SampleError(Exception):
     """A custom exception to describe a specific problem with one sample's metadata or associated files that fails validation"""
+
+
+class SubmissionStatusError(Exception):
+    """A custom exception for a `seqsender submission_status` check that failed and can be retried, e.g. NCBI's FTP was unreachable"""
