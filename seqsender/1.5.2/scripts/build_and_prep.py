@@ -91,6 +91,13 @@ def check_args(args) -> None:
         if duplicates:
             raise SystemExit(f"ERROR: read files must have unique names; repeated: {', '.join(duplicates)}")
 
+    # check that each sample has its own assembly FASTA
+    if args.genbank:
+        fastas = [str(fasta) for fasta in args.assembly_fastas]
+        shared = [sample_id for sample_id, fasta in zip(args.sample_ids, fastas) if fastas.count(fasta) > 1]
+        if shared:
+            raise SystemExit(f"ERROR: each sample needs its own assembly FASTA; these sample_ids share one: {', '.join(shared)}")
+
 
 def check_metadata_table(
     metadata_df: pd.DataFrame,
