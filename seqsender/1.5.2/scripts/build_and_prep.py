@@ -201,37 +201,40 @@ def main():
         else:
             logger.warning(f"{sample.sample_id}: FAIL: {sample.error}")
 
+    # 5. combine the passing samples into submit/ and prep them together, the way `seqsender submit` will;
+    # catches conflicts between samples (e.g. duplicate entries) before any reads are uploaded or the tarball is written
+    passed_samples = [sample for sample in samples if sample.passed]
+    if passed_samples:
+        combine_passed_samples(
+            passed_samples=passed_samples,
+            submit_dir=submit_dir,
+            config_file=options.config_file,
+            include_reads=not options.sra_transfer_bucket,
+        )
+        try:
+            seqsender_prep(
+                submission_dir=submit_dir,
+                submission_name="combined_prep",
+                metadata_file=submit_dir / "metadata.csv",
+                fasta_file=submit_dir / "sequence.fasta" if options.genbank else None,
+                prep_log=builds_dir / "combined.seqsender_prep.log",
+                options=options,
+            )
+            logger.info("The collection of passing samples also pass 'seqsender prep' validation together as one unit")
+        except SampleError as error:
+            logger.warning(f"The passing samples fail seqsender prep together: {error}")
+            for sample in passed_samples:
+                sample.error = f"passed on its own, but the passing samples fail seqsender prep together: {error}"
+
+        # prep writes to 'submit/combined_prep/'; removed so it isn't in the tarball
+        shutil.rmtree(submit_dir / "combined_prep", ignore_errors=True)
+
     write_validation_summary(samples, args.output_dir)
 
-    # 5. exit if no samples passed
-    passed_samples = [sample for sample in samples if sample.passed]
-    if not passed_samples:
+    # 6. exit if no samples passed, on their own or together
+    if not any(sample.passed for sample in samples):
         logger.warning("No samples passed seqsender prep; no submission tarball written")
         return
-
-    # 6. combine the passing samples into submit/ and prep them together, the way `seqsender submit` will
-    combine_passed_samples(
-        passed_samples=passed_samples,
-        submit_dir=submit_dir,
-        config_file=options.config_file,
-        include_reads=not options.sra_transfer_bucket,
-    )
-    # Runs seqsender prep on the collection of passing samples together in 'submit/'
-    # catches conflicts between samples (e.g. duplicate entries) before any reads are uploaded or the tarball is written
-    try:
-        seqsender_prep(
-            submission_dir=submit_dir,
-            submission_name="combined_prep",
-            metadata_file=submit_dir / "metadata.csv",
-            fasta_file=submit_dir / "sequence.fasta" if options.genbank else None,
-            prep_log=builds_dir / "combined.seqsender_prep.log",
-            options=options,
-        )
-    except SampleError as error:
-        raise SystemExit(f"ERROR: the samples that passed on their own fail seqsender prep together: {error}")
-    # prep writes to 'submit/combined_prep/'; removed so it isn't in the tarball
-    shutil.rmtree(submit_dir / "combined_prep", ignore_errors=True)
-    logger.info("The collection of passing samples also pass 'seqsender prep' validation together as one unit")
 
     # --validation_only stops here: the reads aren't copied to the bucket and no submission tarball is written
     if options.validation_only:
