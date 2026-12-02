@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 def summarize_prep_errors(prep_log: Path) -> str:
     """Returns the distinct errors in a seqsender prep log, joined with '; '"""
     lines = [line.strip() for line in prep_log.read_text().splitlines() if line.strip()]
+
+    # seqsender prints the config file's problems as JSON on the lines after this message
+    config_error = "Error: Config file is not properly setup. Please correct config file based on issue below:"
+    if config_error in lines:
+        # keeps the JSON's keys and messages, without the quotes and brackets that the summary TSV would have to escape
+        issues = re.sub(r'[\[\]{}"]', "", " ".join(lines[lines.index(config_error) + 1:]))
+        return "Config file is not properly setup: " + " ".join(issues.split())
+
     # flu samples have one row per segment, so the same error repeats with only the row index changed
     errors = [
         re.sub(r" at index '\d+'", "", line.removeprefix("Error: "))
