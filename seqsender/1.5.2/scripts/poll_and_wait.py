@@ -137,7 +137,9 @@ def main():
             failed_checks += 1
             logger.warning(f"{error} ({failed_checks}/{MAX_FAILED_CHECKS} checks in a row)")
             if failed_checks == MAX_FAILED_CHECKS:
-                raise SystemExit(f"ERROR: seqsender submission_status failed {MAX_FAILED_CHECKS} checks in a row; see the seqsender lines above")
+                logger.error(f"seqsender submission_status failed {MAX_FAILED_CHECKS} checks in a row; see the seqsender lines above")
+                overall_status = "ERROR"
+                break
         else:
             failed_checks = 0
 
