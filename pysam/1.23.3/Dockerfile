@@ -1,4 +1,6 @@
 ARG SAMTOOLS_VER="1.23"
+ARG PYSAM_VER="0.24.1"
+ARG BIOPYTHON_VER="1.87"
 
 FROM ubuntu:jammy AS builder
 
@@ -8,7 +10,6 @@ ARG SAMTOOLS_VER
 RUN apt-get update && apt-get install --no-install-recommends -y \
     libncurses5-dev \
     libbz2-dev \
-    libbrotli1 \
     liblzma-dev \
     libcurl4-openssl-dev \
     zlib1g-dev \
@@ -35,6 +36,8 @@ RUN wget -q https://github.com/samtools/samtools/releases/download/${SAMTOOLS_VE
 FROM ubuntu:jammy AS app
 
 ARG SAMTOOLS_VER
+ARG PYSAM_VER
+ARG BIOPYTHON_VER
 
 LABEL base.image="ubuntu:jammy"
 LABEL dockerfile.version="1"
@@ -55,6 +58,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     zlib1g \
     libncurses5 \
     bzip2 \
+    libbrotli1 \
     liblzma5 \
     libcurl4 \
     libdeflate0 \
@@ -75,7 +79,7 @@ ENV LC_ALL=C
 WORKDIR /data
 
 # install pysam + biopython
-RUN pip3 install --no-cache-dir pysam==0.24.1 biopython==1.87
+RUN pip3 install --no-cache-dir pysam==${PYSAM_VER} biopython==${BIOPYTHON_VER}
 
 # default command is to pull up help options
 CMD ["samtools", "--help"]
@@ -84,6 +88,8 @@ CMD ["samtools", "--help"]
 FROM app AS test
 
 ARG SAMTOOLS_VER
+ARG PYSAM_VER
+ARG BIOPYTHON_VER
 
 # check PATH
 RUN samtools --help
